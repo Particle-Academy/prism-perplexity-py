@@ -59,6 +59,8 @@ class Server:
         # Per-path redirects, for chains whose Location depends on the path.
         self.route: Callable[[str], tuple[int, str] | None] | None = None
         self.landed: Any = {"error": {"message": "landed", "type": "landed"}}
+        # The body sent with a redirect.
+        self.redirect_body = b'{"results":[]}'
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -78,7 +80,7 @@ class Server:
                     self.send_response(status)
                     self.send_header("Location", location)
                     self.send_header("Content-Type", "application/json")
-                    payload = b'{"results":[]}'
+                    payload = outer.redirect_body
                     self.send_header("Content-Length", str(len(payload)))
                     self.end_headers()
                     self.wfile.write(payload)
@@ -260,6 +262,45 @@ def test_a_location_carrying_credentials_is_not_followed(
 
 
 POST_CALLS = ["search", "embeddings", "contextualized-embeddings", "agent-create"]
+GET_CALLS = ["agent-retrieve", "agent-wait"]
+
+
+@pytest.mark.parametrize("body", [b'{"results":[]}', b"<html>moved</html>"], ids=["json", "html"])
+@pytest.mark.parametrize("status", [307, 308])
+@pytest.mark.parametrize("call", POST_CALLS)
+def test_a_same_origin_307_or_308_on_a_post_is_not_followed(
+    call: str, status: int, body: bytes, endpoint: Server
+) -> None:
+    endpoint.redirect = (status, f"{endpoint.url}/landed")
+    endpoint.redirect_body = body
+    endpoint.landed = {"results": [], "id": "run-1", "status": "completed"}
+
+    with pytest.raises(PerplexityError) as raised:
+        _calls(endpoint)[call]()
+
+    assert (raised.value.code, raised.value.status) == ("provider_error", status)
+    _assert_credential_absent(raised.value)
+    assert [(method, path) for method, path, _, _ in endpoint.seen] == [
+        ("POST", endpoint.seen[0][1])
+    ]
+    assert not endpoint.seen[0][1].startswith("/landed")
+
+
+@pytest.mark.parametrize("status", [307, 308])
+@pytest.mark.parametrize("call", GET_CALLS)
+def test_a_same_origin_307_or_308_on_a_get_is_followed(
+    call: str, status: int, endpoint: Server
+) -> None:
+    endpoint.redirect = (status, "/landed/v1/agent/run-1")
+    endpoint.landed = {"id": "run-1", "status": "completed"}
+
+    _calls(endpoint)[call]()
+
+    assert [(method, path) for method, path, _, _ in endpoint.seen] == [
+        ("GET", "/v1/agent/run-1"),
+        ("GET", "/landed/v1/agent/run-1"),
+    ]
+    assert endpoint.seen[1][2].get("Authorization") == f"Bearer {KEY}"
 
 
 @pytest.mark.parametrize("status", [307, 308])
