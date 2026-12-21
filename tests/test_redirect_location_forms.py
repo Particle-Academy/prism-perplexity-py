@@ -120,10 +120,10 @@ def test_the_readme_transport_uses_the_applications_opener(
     servers: tuple[Server, Server],
 ) -> None:
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
-    blocks = [b for b in re.findall(r"```python\n(.*?)```", readme, re.S) if "own_transport" in b]
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", readme, re.DOTALL) if "own_transport" in b]
     assert len(blocks) == 1
     code: dict[str, Any] = {}
-    exec(blocks[0].split("\nhttp = ")[0], code)
+    exec(blocks[0].split("\nhttp = ")[0], code)  # noqa: S102 -- our own README
 
     used: list[str] = []
 

@@ -38,8 +38,49 @@ status. A same-origin redirect re-sends `Authorization` and, for a 307 or 308,
 the method and body. At most ten redirects are followed per call, counted as
 hops (a chain that cycles through the same urls counts every visit), and the
 same url at most four times; the next redirect raises `provider_error` with its
-status. Proxies from `HTTP_PROXY` / `HTTPS_PROXY` apply, as with
-`urlopen`.
+status. A redirect from http to https on the same host is not followed either:
+enter the https address.
+
+`HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` apply. An opener set with
+`urllib.request.install_opener()` does not: to use your own opener, for example
+for a proxy or certificates of your own, pass your own transport. Your transport
+also takes over the checks: the standard library's error for a key it cannot send
+repeats the key.
+
+```python
+import json
+import urllib.error
+import urllib.request
+
+from prism_perplexity import HttpRequest, HttpResponse, search
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The standard library would send the API key on to wherever a redirect points."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+def own_transport(api_key, opener, base_url="https://api.perplexity.ai"):
+    def send(request: HttpRequest) -> HttpResponse:
+        sent = urllib.request.Request(
+            base_url + request.path,
+            data=None if request.body is None else json.dumps(request.body).encode(),
+            method=request.method,
+            headers={"Authorization": f"Bearer {api_key.strip()}", "Content-Type": "application/json"},
+        )
+        try:
+            with opener.open(sent, timeout=30) as response:
+                return HttpResponse(response.status, json.loads(response.read()))
+        except urllib.error.HTTPError as error:
+            return HttpResponse(error.code)
+
+    return send
+
+
+http = own_transport(key, urllib.request.build_opener(NoRedirect(), your_handler))
+```
 
 Spaces, tabs and line breaks at the ends of the key are cut. A key with any other
 character than printable ASCII or a tab raises `PerplexityError` with code
@@ -86,10 +127,12 @@ cancellation automatically. `create()` and `retrieve()` still use their own
 
 ## Errors
 
-Every failure is a `PerplexityError` with a stable `code`:
+A failure this package detects is a `PerplexityError` with a stable `code`:
 `unreadable_response`, `provider_error`, `invalid_response`,
 `agent_wait_timed_out`, `invalid_argument`, `invalid_request_header`. Match on
-the code, not the message.
+the code, not the message. With `urllib_transport()`, a connection that fails
+raises the standard library's own exception, for example
+`urllib.error.URLError` or `TimeoutError`.
 
 ## Parity
 

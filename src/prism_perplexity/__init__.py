@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json as _json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -39,7 +40,8 @@ class ErrorCode(str, Enum):
 
     #: The endpoint did not return a JSON object at all.
     UNREADABLE_RESPONSE = "unreadable_response"
-    #: The endpoint returned JSON, and it carried an error.
+    #: The endpoint returned JSON that carried an error, or a redirect that was
+    #: not followed.
     PROVIDER_ERROR = "provider_error"
     #: The response is missing something this client requires to proceed.
     INVALID_RESPONSE = "invalid_response"
@@ -119,6 +121,11 @@ HttpClient = Callable[[HttpRequest], HttpResponse]
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
+#: A bracketed host with nothing around it but a port. Some Python versions this
+#: package supports ignore text on either side of the brackets in ``urlsplit``
+#: and name only what is inside them, while the connection uses all of it.
+_BRACKETED = re.compile(r"\[[^\[\]]*\](:[0-9]*)?")
+
 
 def _origin(url: str) -> tuple[str, str, int | None] | None:
     """Scheme, host and effective port; ``None`` for a url that has none."""
@@ -129,6 +136,9 @@ def _origin(url: str) -> tuple[str, str, int | None] | None:
     except ValueError:
         return None
     if not parts.hostname:
+        return None
+    authority = parts.netloc.rpartition("@")[2]
+    if ("[" in authority or "]" in authority) and not _BRACKETED.fullmatch(authority):
         return None
     return scheme, parts.hostname, port
 
@@ -161,8 +171,16 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
 
     max_hops = 10
 
-    # Python 3.10's handler has no 308 entry; 3.11 added this same mapping.
-    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
+    def http_error_302(self, req: Any, fp: Any, code: int, msg: str, headers: Any) -> Any:
+        location = headers.get("location") or headers.get("uri") or ""
+        try:
+            urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, location))
+        except ValueError:
+            return None  # not a url, so there is nothing to follow
+        return super().http_error_302(req, fp, code, msg, headers)
+
+    # The other statuses are aliases in urllib too; Python 3.10 has none for 308.
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
     def redirect_request(
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
@@ -224,7 +242,6 @@ def urllib_transport(
     ``invalid_request_header`` when a request is made, and nothing is sent.
     """
     root = base_url.rstrip("/")
-    opener = urllib.request.build_opener(_SameOriginRedirect())
 
     def send(request: HttpRequest) -> HttpResponse:
         data = None if request.body is None else _json.dumps(request.body).encode("utf-8")
@@ -237,6 +254,10 @@ def urllib_transport(
                 "Content-Type": "application/json",
             },
         )
+
+        # Built per call, because it reads the proxy settings of the environment
+        # once, and an application may set them after it made the transport.
+        opener = urllib.request.build_opener(_SameOriginRedirect())
 
         try:
             with opener.open(req, timeout=timeout) as response:
