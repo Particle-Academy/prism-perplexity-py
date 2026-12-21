@@ -1,0 +1,148 @@
+"""Where the default transport connects when a ``Location`` is written unusually.
+
+The host a redirect names is compared as text and connected to by another
+parser, so these cases read only what each server received and which names were
+looked up. Names resolve to loopback servers here; no other lookup is made.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_transport_redirects import KEY, Server, loopback_only
+
+from prism_perplexity import PerplexityError, search, urllib_transport
+
+__all__ = ["loopback_only"]
+
+
+@pytest.fixture
+def servers() -> Iterator[tuple[Server, Server]]:
+    pair = Server("127.0.0.1"), Server("127.0.0.2")
+    yield pair
+    for server in pair:
+        server.close()
+
+
+@pytest.fixture
+def lookups(servers: tuple[Server, Server], monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """``::1`` is the configured server; every other name is the other one."""
+    seen: list[str] = []
+    endpoint, other = servers
+
+    def getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
+        seen.append(str(host))
+        at = ("127.0.0.1", endpoint.port) if host == "::1" else ("127.0.0.2", other.port)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", at)]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    return seen
+
+
+@pytest.mark.parametrize("status", [302, 307])
+@pytest.mark.parametrize(
+    "host",
+    [
+        "[::1]x.other.test",
+        "[::1]%2eother.test",
+        "[::1].other.test",
+        "x.other.test[::1]",
+        "[::1][::2]",
+        "[::1]]",
+    ],
+)
+def test_text_around_a_bracketed_host_is_another_origin(
+    host: str, status: int, servers: tuple[Server, Server], lookups: list[str]
+) -> None:
+    endpoint, other = servers
+    endpoint.redirect = (status, f"http://{host}:{endpoint.port}/landed")
+
+    with pytest.raises(PerplexityError) as raised:
+        search(urllib_transport(KEY, base_url=f"http://[::1]:{endpoint.port}", timeout=5.0), "q")
+
+    assert other.seen == []
+    assert other.connections == 0
+    assert set(lookups) == {"::1"}
+    assert len(endpoint.seen) == 1
+    assert (raised.value.code, raised.value.status) == ("provider_error", status)
+
+
+def test_a_bracketed_host_on_its_own_is_still_followed(
+    servers: tuple[Server, Server], lookups: list[str]
+) -> None:
+    endpoint, _ = servers
+    endpoint.redirect = (302, f"http://[::1]:{endpoint.port}/landed")
+    endpoint.landed = {"results": []}
+
+    http = urllib_transport(KEY, base_url=f"http://[::1]:{endpoint.port}", timeout=5.0)
+
+    assert search(http, "q") == []
+    assert [path for _, path, _, _ in endpoint.seen] == ["/search", "/landed"]
+    assert set(lookups) == {"::1"}
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize("location", ["http://[::1/", "//[", "http://]/"])
+def test_a_location_that_cannot_be_parsed_is_a_redirect_not_followed(
+    location: str, status: int, servers: tuple[Server, Server]
+) -> None:
+    endpoint, _ = servers
+    endpoint.redirect = (status, location)
+
+    with pytest.raises(PerplexityError) as raised:
+        search(urllib_transport(KEY, base_url=endpoint.url, timeout=5.0), "q")
+
+    assert (raised.value.code, raised.value.status) == ("provider_error", status)
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+    assert endpoint.connections == 1
+
+
+def test_a_connection_that_fails_raises_the_standard_library_error() -> None:
+    server = Server("127.0.0.1")
+    server.close()
+
+    with pytest.raises(urllib.error.URLError) as raised:
+        search(urllib_transport(KEY, base_url=server.url, timeout=5.0), "q")
+
+    assert KEY not in repr(raised.value)
+
+
+def test_the_readme_transport_uses_the_applications_opener(
+    servers: tuple[Server, Server],
+) -> None:
+    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", readme, re.S) if "own_transport" in b]
+    assert len(blocks) == 1
+    code: dict[str, Any] = {}
+    exec(blocks[0].split("\nhttp = ")[0], code)
+
+    used: list[str] = []
+
+    class Own(urllib.request.BaseHandler):
+        def http_request(self, request: urllib.request.Request) -> urllib.request.Request:
+            used.append(request.full_url)
+            return request
+
+    endpoint, other = servers
+    opener = urllib.request.build_opener(code["NoRedirect"](), Own())
+    http = code["own_transport"](KEY, opener, base_url=endpoint.url)
+    endpoint.landed = {"results": [{"url": "https://example.test"}]}
+
+    assert search(http, "q") == [{"url": "https://example.test"}]
+    assert used == [f"{endpoint.url}/search"]
+    assert endpoint.seen[0][2].get("Authorization") == f"Bearer {KEY}"
+    assert json.loads(endpoint.seen[0][3])["query"] == "q"
+
+    endpoint.redirect = (307, f"{other.url}/elsewhere")
+    with pytest.raises(PerplexityError):
+        search(http, "q")
+    assert other.connections == 0
