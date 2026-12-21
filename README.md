@@ -68,7 +68,10 @@ def own_transport(api_key, opener, base_url="https://api.perplexity.ai"):
             base_url + request.path,
             data=None if request.body is None else json.dumps(request.body).encode(),
             method=request.method,
-            headers={"Authorization": f"Bearer {api_key.strip()}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {api_key.strip()}",
+                "Content-Type": "application/json",
+            },
         )
         try:
             with opener.open(sent, timeout=30) as response:
@@ -83,9 +86,9 @@ http = own_transport(key, urllib.request.build_opener(NoRedirect(), your_handler
 ```
 
 Spaces, tabs and line breaks at the ends of the key are cut. A key with any other
-character than printable ASCII or a tab raises `PerplexityError` with code
-`invalid_request_header`: no request is sent, and the error does not repeat the
-key.
+character than printable ASCII or a tab, or with nothing but white space, raises
+`PerplexityError` with code `invalid_request_header`: no request is sent, and the
+error does not repeat the key.
 
 ## Search
 
