@@ -201,6 +201,7 @@ def test_random_locations_never_leave_the_endpoint(
     """Whatever ``Location`` says, only the configured server is looked up and gets a request."""
     seed = int(os.environ.get("PRISM_TEST_SEED") or random.SystemRandom().randrange(2**32))
     rng = random.Random(seed)
+    print(f"seed {seed}", flush=True)
     endpoint, other = servers
     parts = ["http:", "https:", "HTTP:", "ftp:", "//", "/", "\\", "[", "]", "[::1]", "::1", "@"]
     parts += [":", "%2e", "%5d", ".", "x.other.test", "127.0.0.2", "?", "#", " ", "\t", "landed"]
