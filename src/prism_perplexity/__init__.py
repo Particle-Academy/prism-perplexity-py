@@ -177,7 +177,10 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
             urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, location))
         except ValueError:
             return None  # not a url, so there is nothing to follow
-        return super().http_error_302(req, fp, code, msg, headers)
+        try:
+            return super().http_error_302(req, fp, code, msg, headers)
+        except ValueError:
+            return None  # urllib's own rewrite of the Location is not a url either
 
     # The other statuses are aliases in urllib too; Python 3.10 has none for 308.
     http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
