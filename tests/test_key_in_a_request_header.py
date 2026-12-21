@@ -164,3 +164,22 @@ def test_what_a_header_can_carry_is_sent_as_it_is(server: Server) -> None:
     key = f"{printable} \t{printable}"
     assert error_for(server, key, ask).code == "provider_error"
     assert server.keys == [f"Bearer {key}"]
+
+
+def test_a_key_of_only_white_space_is_refused(server: Server) -> None:
+    with pytest.raises(PerplexityError) as raised:
+        search(urllib_transport(" \t\r\n", base_url=server.url, timeout=5.0), "prism")
+
+    assert server.keys == []
+    assert raised.value.code == "invalid_request_header"
+    assert raised.value.message == (
+        "The Perplexity API key is empty after white space was cut. The request was not sent."
+    )
+
+
+def test_an_empty_key_is_sent_as_it_was(server: Server) -> None:
+    with pytest.raises(PerplexityError) as raised:
+        search(urllib_transport("", base_url=server.url, timeout=5.0), "prism")
+
+    assert raised.value.message == "fixture"  # the server's own answer
+    assert [str(key).strip() for key in server.keys] == ["Bearer"]

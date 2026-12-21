@@ -8,6 +8,8 @@ looked up. Names resolve to loopback servers here; no other lookup is made.
 from __future__ import annotations
 
 import json
+import os
+import random
 import re
 import socket
 import urllib.error
@@ -120,7 +122,9 @@ def test_the_readme_transport_uses_the_applications_opener(
     servers: tuple[Server, Server],
 ) -> None:
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
-    blocks = [b for b in re.findall(r"```python\n(.*?)```", readme, re.DOTALL) if "own_transport" in b]
+    blocks = [
+        b for b in re.findall(r"```python\n(.*?)```", readme, re.DOTALL) if "own_transport" in b
+    ]
     assert len(blocks) == 1
     code: dict[str, Any] = {}
     exec(blocks[0].split("\nhttp = ")[0], code)  # noqa: S102 -- our own README
@@ -146,3 +150,38 @@ def test_the_readme_transport_uses_the_applications_opener(
     with pytest.raises(PerplexityError):
         search(http, "q")
     assert other.connections == 0
+
+
+def test_random_locations_never_leave_the_endpoint(
+    servers: tuple[Server, Server], lookups: list[str]
+) -> None:
+    """Whatever ``Location`` says, only the configured server is looked up and gets a request."""
+    seed = int(os.environ.get("PRISM_TEST_SEED") or random.SystemRandom().randrange(2**32))
+    rng = random.Random(seed)
+    endpoint, other = servers
+    parts = ["http:", "https:", "HTTP:", "ftp:", "//", "/", "\\", "[", "]", "[::1]", "::1", "@"]
+    parts += [":", "%2e", "%5d", ".", "x.other.test", "127.0.0.2", "?", "#", " ", "\t", "landed"]
+    parts += [str(endpoint.port), str(other.port), f"http://[::1]:{endpoint.port}", "\xe9", ""]
+    http = urllib_transport(KEY, base_url=f"http://[::1]:{endpoint.port}", timeout=5.0)
+    endpoint.landed = {"results": []}
+    followed = refused = 0
+
+    for _ in range(400):
+        location = "".join(rng.choices(parts, k=rng.randint(1, 6)))
+        if rng.random() < 0.6:
+            location = f"http://{location}:{endpoint.port}/landed"
+        endpoint.seen.clear()
+        endpoint.route = lambda path, to=location: (307, to) if path == "/search" else None
+        shown = f"seed {seed}, Location {location!r}"
+        try:
+            assert search(http, "q") == [], shown
+            followed += 1
+        except PerplexityError as error:
+            refused += 1
+            assert KEY not in repr(error), shown
+        assert (other.connections, set(lookups)) == (0, {"::1"}), shown
+        assert endpoint.seen[0][1] == "/search", shown
+
+    print(f"seed {seed}: {followed} followed, {refused} refused")
+    assert followed > 0, f"seed {seed}"
+    assert refused > 0, f"seed {seed}"
