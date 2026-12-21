@@ -34,8 +34,8 @@ callable that takes an `HttpRequest` (`method`, `path`, `body`) and returns an
 `urllib_transport()` follows a redirect only while scheme, host and port stay
 the same, and never to a `Location` carrying a user name or password; any other
 redirect raises `PerplexityError` with code `provider_error` and the redirect's
-status. A same-origin redirect re-sends `Authorization` and, for a 307 or 308,
-the method and body. At most ten redirects are followed per call, counted as
+status. A same-origin redirect re-sends `Authorization`. A 307 or 308 is
+followed only on a GET; on a POST it raises `provider_error` too. At most ten redirects are followed per call, counted as
 hops (a chain that cycles through the same urls counts every visit), and the
 same url at most four times; the next redirect raises `provider_error` with its
 status. A redirect from http to https on the same host is not followed either:

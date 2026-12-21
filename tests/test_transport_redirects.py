@@ -303,54 +303,19 @@ def test_a_same_origin_307_or_308_on_a_get_is_followed(
     assert endpoint.seen[1][2].get("Authorization") == f"Bearer {KEY}"
 
 
-@pytest.mark.parametrize("status", [307, 308])
-@pytest.mark.parametrize("call", POST_CALLS)
-def test_a_same_origin_307_or_308_on_a_post_keeps_method_body_and_headers(
-    call: str, status: int, endpoint: Server
-) -> None:
-    endpoint.redirect = (status, f"{endpoint.url}/landed")
-
-    with pytest.raises(PerplexityError):  # the landing body is an error answer
-        _calls(endpoint)[call]()
-
-    assert len(endpoint.seen) == 2
-    first, second = endpoint.seen
-    assert first[0] == "POST"
-    assert second[0] == "POST"
-    assert second[1] == "/landed"
-    assert second[3] == first[3]
-    assert second[3] != b""
-    assert second[2].get("Authorization") == f"Bearer {KEY}"
-    assert second[2].get("Content-Type") == "application/json"
-    assert second[2].get("Content-Length") == str(len(first[3]))
-
-
-def test_a_same_origin_307_on_a_post_returns_the_landed_answer(endpoint: Server) -> None:
-    endpoint.redirect = (307, f"{endpoint.url}/landed/search")
-    endpoint.landed = {"results": [{"url": "https://example.test"}]}
-
-    http = urllib_transport(KEY, base_url=endpoint.url, timeout=5.0)
-
-    assert search(http, "prism") == [{"url": "https://example.test"}]
-    assert [(method, path) for method, path, _, _ in endpoint.seen] == [
-        ("POST", "/search"),
-        ("POST", "/landed/search"),
-    ]
-
-
-def test_a_same_origin_307_loop_on_a_post_is_bounded(endpoint: Server) -> None:
-    endpoint.redirect = (307, f"{endpoint.url}/again")
+def test_a_same_origin_loop_is_bounded(endpoint: Server) -> None:
+    endpoint.redirect = (302, f"{endpoint.url}/again")
 
     with pytest.raises(PerplexityError) as raised:
         _calls(endpoint)["search"]()
 
-    assert raised.value.status == 307
+    assert raised.value.status == 302
     # urllib follows the same url at most four times (max_repeats): the first
     # request plus four to /again, and no more.
     assert len(endpoint.seen) == 5
 
 
-@pytest.mark.parametrize("code", [302, 307])
+@pytest.mark.parametrize("code", [302, 303])
 def test_a_same_origin_chain_of_distinct_paths_is_bounded(endpoint: Server, code: int) -> None:
     # A relative "x/" resolves one level deeper each hop, so no url repeats.
     endpoint.redirect = (code, "x/")
@@ -393,8 +358,10 @@ def _chain(hops: int, code: int) -> Callable[[str], tuple[int, str] | None]:
 # so on their own a chain cycling through a few urls is followed up to four
 # times per url. The transport counts hops: ten followed, whatever the urls.
 @pytest.mark.parametrize("length", [3, 9])
-@pytest.mark.parametrize("code", [302, 307])
-@pytest.mark.parametrize("call", ["search", "agent-retrieve"])
+@pytest.mark.parametrize(
+    ("call", "code"),
+    [("search", 302), ("search", 303), ("agent-retrieve", 302), ("agent-retrieve", 307)],
+)
 def test_a_cycling_same_origin_chain_follows_at_most_ten_redirects(
     endpoint: Server, call: str, code: int, length: int
 ) -> None:
@@ -409,7 +376,7 @@ def test_a_cycling_same_origin_chain_follows_at_most_ten_redirects(
     assert len(endpoint.seen) == 11
 
 
-@pytest.mark.parametrize("code", [302, 307])
+@pytest.mark.parametrize("code", [302, 303])
 def test_a_chain_of_exactly_ten_redirects_lands(endpoint: Server, code: int) -> None:
     endpoint.route = _chain(10, code)
     endpoint.landed = {"results": [{"url": "https://example.test"}]}
@@ -421,7 +388,7 @@ def test_a_chain_of_exactly_ten_redirects_lands(endpoint: Server, code: int) -> 
     assert endpoint.seen[-1][1] == "/landed/done"
 
 
-@pytest.mark.parametrize("code", [302, 307])
+@pytest.mark.parametrize("code", [302, 303])
 def test_a_chain_of_eleven_redirects_is_refused(endpoint: Server, code: int) -> None:
     endpoint.route = _chain(11, code)
 
@@ -437,7 +404,7 @@ def test_each_call_on_one_transport_gets_its_own_ten_redirects(endpoint: Server)
     http = urllib_transport(KEY, base_url=endpoint.url, timeout=5.0)
     endpoint.landed = {"results": []}
 
-    endpoint.route = _cycle(9, 307)
+    endpoint.route = _cycle(9, 303)
     for _ in range(2):
         endpoint.seen.clear()
         with pytest.raises(PerplexityError):
@@ -445,7 +412,7 @@ def test_each_call_on_one_transport_gets_its_own_ten_redirects(endpoint: Server)
         assert len(endpoint.seen) == 11
 
     # A budget spent by the calls above does not shorten the next one.
-    endpoint.route = _chain(10, 307)
+    endpoint.route = _chain(10, 303)
     for _ in range(2):
         endpoint.seen.clear()
         assert search(http, "prism") == []

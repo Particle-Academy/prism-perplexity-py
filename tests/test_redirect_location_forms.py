@@ -49,7 +49,7 @@ def lookups(servers: tuple[Server, Server], monkeypatch: pytest.MonkeyPatch) -> 
     return seen
 
 
-@pytest.mark.parametrize("status", [302, 307])
+@pytest.mark.parametrize("status", [302, 303])
 @pytest.mark.parametrize(
     "host",
     [
@@ -179,7 +179,7 @@ def test_random_locations_never_leave_the_endpoint(
         elif number % 8 == 1:
             location = f"http://[::1]:{endpoint.port}/landed/{number}"
         endpoint.seen.clear()
-        endpoint.route = lambda path, to=location: (307, to) if path == "/search" else None
+        endpoint.route = lambda path, to=location: (302, to) if path == "/search" else None
         shown = f"seed {seed}, Location {location!r}"
         try:
             assert search(http, "q") == [], shown

@@ -156,10 +156,10 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
     is the server choosing as whom to connect, and urllib would read it as part
     of the host name.
 
-    A same-origin 307 or 308 keeps the method, body and headers, as the
-    TypeScript port does; urllib on its own refuses those on a POST. Any other
-    redirect is rewritten as urllib does (a 303, or a 301/302 on a POST,
-    becomes a GET without a body).
+    A 307 or 308 is followed only on a GET, also on Python 3.10, which has no
+    handler for a 308. On a POST it is not followed, so the body is never sent
+    a second time. Any other redirect is rewritten as urllib does (a 303,
+    or a 301/302 on a POST, becomes a GET without a body).
 
     At most ``max_hops`` redirects are followed per call. urllib's own limits
     count DISTINCT urls (``max_redirections``) and repeats of one url
@@ -195,6 +195,8 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
             return None
         new: Any
         if code in (307, 308):
+            if req.get_method() != "GET":
+                return None
             new = urllib.request.Request(
                 newurl,
                 data=req.data,
@@ -239,8 +241,9 @@ def urllib_transport(
     A redirect is followed only while scheme, host and port stay the same, and
     only to a ``Location`` with no user name or password. Any other redirect is
     not followed, and the call raises ``provider_error`` with the redirect's
-    status. A same-origin 307 or 308 keeps the method and body. At most ten
-    redirects are followed per call; the eleventh is refused the same way.
+    status. A 307 or 308 is followed only on a GET; on a POST it is refused the
+    same way. At most ten redirects are followed per call; the eleventh is
+    refused the same way.
 
     Spaces, tabs and line breaks at the ends of ``api_key`` are cut. A key with
     any other character than printable ASCII or a tab, or with nothing but white
