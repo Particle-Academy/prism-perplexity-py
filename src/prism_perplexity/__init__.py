@@ -47,6 +47,8 @@ class ErrorCode(str, Enum):
     AGENT_WAIT_TIMED_OUT = "agent_wait_timed_out"
     #: An argument this client refuses to send.
     INVALID_ARGUMENT = "invalid_argument"
+    #: The API key holds a character a request header cannot carry.
+    INVALID_REQUEST_HEADER = "invalid_request_header"
 
 
 class PerplexityError(Exception):
@@ -190,6 +192,22 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
         return new
 
 
+def _key_for_header(api_key: str) -> str:
+    """The key as its request header carries it, without white space at its ends.
+
+    Checked before the request is built: the HTTP stack's own refusal quotes
+    the value. The error names the setting only.
+    """
+    key = f"{api_key}".strip(" \t\r\n")
+    if any(char != "\t" and not " " <= char <= "~" for char in key):
+        raise PerplexityError(
+            ErrorCode.INVALID_REQUEST_HEADER,
+            "The Perplexity API key contains a character that can't be sent in a request "
+            "header. The request was not sent.",
+        )
+    return key
+
+
 def urllib_transport(
     api_key: str, base_url: str = "https://api.perplexity.ai", timeout: float = 30.0
 ) -> HttpClient:
@@ -200,6 +218,10 @@ def urllib_transport(
     not followed, and the call raises ``provider_error`` with the redirect's
     status. A same-origin 307 or 308 keeps the method and body. At most ten
     redirects are followed per call; the eleventh is refused the same way.
+
+    Spaces, tabs and line breaks at the ends of ``api_key`` are cut. A key with
+    any other character than printable ASCII or a tab raises
+    ``invalid_request_header`` when a request is made, and nothing is sent.
     """
     root = base_url.rstrip("/")
     opener = urllib.request.build_opener(_SameOriginRedirect())
@@ -211,7 +233,7 @@ def urllib_transport(
             data=data,
             method=request.method,
             headers={
-                "Authorization": f"Bearer {api_key}",
+                "Authorization": f"Bearer {_key_for_header(api_key)}",
                 "Content-Type": "application/json",
             },
         )

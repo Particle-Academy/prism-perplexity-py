@@ -41,6 +41,11 @@ same url at most four times; the next redirect raises `provider_error` with its
 status. Proxies from `HTTP_PROXY` / `HTTPS_PROXY` apply, as with
 `urlopen`.
 
+Spaces, tabs and line breaks at the ends of the key are cut. A key with any other
+character than printable ASCII or a tab raises `PerplexityError` with code
+`invalid_request_header`: no request is sent, and the error does not repeat the
+key.
+
 ## Search
 
 `search(http, query, options)` returns web results with no model call: the
@@ -83,7 +88,8 @@ cancellation automatically. `create()` and `retrieve()` still use their own
 
 Every failure is a `PerplexityError` with a stable `code`:
 `unreadable_response`, `provider_error`, `invalid_response`,
-`agent_wait_timed_out`, `invalid_argument`. Match on the code, not the message.
+`agent_wait_timed_out`, `invalid_argument`, `invalid_request_header`. Match on
+the code, not the message.
 
 ## Parity
 
