@@ -165,11 +165,19 @@ def test_random_locations_never_leave_the_endpoint(
     http = urllib_transport(KEY, base_url=f"http://[::1]:{endpoint.port}", timeout=5.0)
     endpoint.landed = {"results": []}
     followed = refused = 0
+    ports = (endpoint.port, other.port)
 
-    for _ in range(400):
+    elsewhere = [f"{to}:{port}/landed" for to in ("x.other.test", "127.0.0.2") for port in ports]
+    asked = 0
+    for number in range(400):
         location = "".join(rng.choices(parts, k=rng.randint(1, 6)))
         if rng.random() < 0.6:
             location = f"http://{location}:{endpoint.port}/landed"
+        # Two of every eight are plain, so that the test never runs on odd forms alone.
+        if number % 8 == 0:
+            location = rng.choice(["http://", "//", "https://"]) + rng.choice(elsewhere)
+        elif number % 8 == 1:
+            location = f"http://[::1]:{endpoint.port}/landed/{number}"
         endpoint.seen.clear()
         endpoint.route = lambda path, to=location: (307, to) if path == "/search" else None
         shown = f"seed {seed}, Location {location!r}"
@@ -181,7 +189,10 @@ def test_random_locations_never_leave_the_endpoint(
             assert KEY not in repr(error), shown
         assert (other.connections, set(lookups)) == (0, {"::1"}), shown
         assert endpoint.seen[0][1] == "/search", shown
+        asked += 1
 
     print(f"seed {seed}: {followed} followed, {refused} refused")
-    assert followed > 0, f"seed {seed}"
-    assert refused > 0, f"seed {seed}"
+    # The plain ones alone are 50 that name the endpoint and 50 that name another server.
+    assert asked == 400, f"seed {seed}"
+    assert followed >= 50, f"seed {seed}"
+    assert refused >= 50, f"seed {seed}"
