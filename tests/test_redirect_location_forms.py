@@ -12,7 +12,9 @@ import os
 import random
 import re
 import socket
+import string
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,7 +23,7 @@ from typing import Any
 import pytest
 from test_transport_redirects import KEY, Server, loopback_only
 
-from prism_perplexity import PerplexityError, search, urllib_transport
+from prism_perplexity import AgentClient, PerplexityError, search, urllib_transport
 
 __all__ = ["loopback_only"]
 
@@ -106,6 +108,47 @@ def test_a_location_that_cannot_be_parsed_is_a_redirect_not_followed(
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
     assert endpoint.connections == 1
+
+
+def _urllib_can_join(base: str, location: str) -> bool:
+    """Whether urllib's own redirect handler, on this Python, can read ``location``.
+
+    It quotes the Location and joins it to the request's url; on Python 3.11 and
+    3.12 that turns these values into a url it then refuses to parse.
+    """
+    quoted = urllib.parse.quote(location, encoding="iso-8859-1", safe=string.punctuation)
+    try:
+        urllib.parse.urlsplit(urllib.parse.urljoin(base, quoted))
+    except ValueError:
+        return False
+    return True
+
+
+# Each passes the transport's own check of the Location.
+@pytest.mark.parametrize("status", [302, 307])
+@pytest.mark.parametrize("location", ["////]/", "//\t//]", "//// ]", "////[."])
+def test_a_location_urllib_cannot_read_after_its_own_rewrite_is_a_redirect_not_followed(
+    location: str, status: int, servers: tuple[Server, Server]
+) -> None:
+    endpoint, other = servers
+    first = "/v1/agent/run-1"
+    endpoint.route = lambda path: (status, location) if path == first else None
+    endpoint.landed = {"id": "run-1", "status": "completed"}
+    agent = AgentClient(urllib_transport(KEY, base_url=endpoint.url, timeout=5.0))
+
+    if _urllib_can_join(endpoint.url + first, location):
+        # A path on the same origin, so it is followed there.
+        assert agent.retrieve("run-1").id == "run-1"
+        assert len(endpoint.seen) == 2
+    else:
+        with pytest.raises(PerplexityError) as raised:
+            agent.retrieve("run-1")
+        assert (raised.value.code, raised.value.status) == ("provider_error", status)
+        assert raised.value.__cause__ is None
+        assert raised.value.__context__ is None
+        assert len(endpoint.seen) == 1
+    assert endpoint.seen[0][1] == first
+    assert other.connections == 0
 
 
 def test_a_connection_that_fails_raises_the_standard_library_error() -> None:
