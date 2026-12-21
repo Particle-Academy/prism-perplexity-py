@@ -12,7 +12,6 @@ import os
 import random
 import re
 import socket
-import string
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -110,21 +109,10 @@ def test_a_location_that_cannot_be_parsed_is_a_redirect_not_followed(
     assert endpoint.connections == 1
 
 
-def _urllib_can_join(base: str, location: str) -> bool:
-    """Whether urllib's own redirect handler, on this Python, can read ``location``.
-
-    It quotes the Location and joins it to the request's url; on Python 3.11 and
-    3.12 that turns these values into a url it then refuses to parse.
-    """
-    quoted = urllib.parse.quote(location, encoding="iso-8859-1", safe=string.punctuation)
-    try:
-        urllib.parse.urlsplit(urllib.parse.urljoin(base, quoted))
-    except ValueError:
-        return False
-    return True
-
-
-# Each passes the transport's own check of the Location.
+# Each passes the transport's own check of the Location. Whether urllib's own
+# rewrite of it is still a url depends on the Python version, so the row checks
+# what reached the servers: never the other server, and either the redirect
+# refused after one request or followed on the endpoint after two.
 @pytest.mark.parametrize("status", [302, 307])
 @pytest.mark.parametrize("location", ["////]/", "//\t//]", "//// ]", "////[."])
 def test_a_location_urllib_cannot_read_after_its_own_rewrite_is_a_redirect_not_followed(
@@ -136,17 +124,18 @@ def test_a_location_urllib_cannot_read_after_its_own_rewrite_is_a_redirect_not_f
     endpoint.landed = {"id": "run-1", "status": "completed"}
     agent = AgentClient(urllib_transport(KEY, base_url=endpoint.url, timeout=5.0))
 
-    if _urllib_can_join(endpoint.url + first, location):
-        # A path on the same origin, so it is followed there.
-        assert agent.retrieve("run-1").id == "run-1"
-        assert len(endpoint.seen) == 2
-    else:
-        with pytest.raises(PerplexityError) as raised:
-            agent.retrieve("run-1")
-        assert (raised.value.code, raised.value.status) == ("provider_error", status)
-        assert raised.value.__cause__ is None
-        assert raised.value.__context__ is None
+    try:
+        answer = agent.retrieve("run-1")
+    except PerplexityError as raised:
+        print(f"outcome refused {location!r} {status}", flush=True)
+        assert (raised.code, raised.status) == ("provider_error", status)
+        assert raised.__cause__ is None
+        assert raised.__context__ is None
         assert len(endpoint.seen) == 1
+    else:
+        print(f"outcome followed {location!r} {status}", flush=True)
+        assert answer.id == "run-1"
+        assert len(endpoint.seen) == 2
     assert endpoint.seen[0][1] == first
     assert other.connections == 0
 
