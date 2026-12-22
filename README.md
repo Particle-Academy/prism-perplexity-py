@@ -97,8 +97,9 @@ http = own_transport(key, urllib.request.build_opener(NoRedirect(), your_handler
 Spaces, tabs and line breaks at the ends of the key are cut. A key with any other
 character than printable ASCII or a tab, or with nothing but white space, raises
 `PerplexityError` with code `invalid_request_header`: no request is sent, and the
-error does not repeat the key. An empty key is not refused: the request is sent
-without one.
+error does not repeat the key. Two texts are passed on as they are: the
+provider's own message, and an error raised by your own transport. An empty key
+is not refused: the request is sent without one.
 
 ## Search
 
@@ -157,9 +158,10 @@ of numbers, so such an answer raises `PerplexityError` with code
 `invalid_response`. Perplexity also documents the request field as `input`; this
 package sends `inputs`.
 
-The answer must also hold exactly one result for each input, and each result its
-own `index`, counted from 0. The vectors come back in the order of your inputs.
-Anything else raises `invalid_response`.
+A successful answer must also hold exactly one result for each input, each result
+its own `index`, counted from 0, and the vectors must all have the same length
+and not be empty. Otherwise the call raises `invalid_response`. The vectors come
+back in the order of your inputs.
 
 ## Parity
 
