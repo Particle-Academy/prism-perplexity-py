@@ -94,10 +94,10 @@ def own_transport(api_key, opener, base_url="https://api.perplexity.ai"):
 http = own_transport(key, urllib.request.build_opener(NoRedirect(), your_handler))
 ```
 
-Spaces, tabs and line breaks at the ends of the key are cut. A key with any other
-character than printable ASCII or a tab, or with nothing but white space, raises
-`PerplexityError` with code `invalid_request_header`: no request is sent, and the
-error does not repeat the key. Two texts are passed on as they are: the
+Spaces, tabs and line breaks at the ends of the key are cut. A key with an ASCII
+control character other than a tab, with a character outside Latin-1, or with nothing
+but white space raises `PerplexityError` with code `invalid_request_header`: no request
+is sent, and the error does not repeat the key. Two texts are passed on as they are: the
 provider's own message, and an error raised by your own transport. An empty key
 is not refused: the request is sent without one.
 
