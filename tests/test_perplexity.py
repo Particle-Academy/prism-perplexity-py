@@ -97,7 +97,7 @@ def test_posts_to_embeddings_and_returns_the_vectors() -> None:
             ok(
                 {
                     "model": "pplx-embed",
-                    "data": [{"embedding": [0.1, 0.2]}],
+                    "data": [{"index": 0, "embedding": [0.1, 0.2]}],
                     "usage": {"total_tokens": 4},
                 }
             )
@@ -115,7 +115,9 @@ def test_posts_to_embeddings_and_returns_the_vectors() -> None:
 def test_contextualized_uses_a_different_endpoint() -> None:
     # Not a flag on the same call. Prism's embeddings abstraction has no concept
     # of "these inputs belong together", so this is reached deliberately.
-    http, sent = transport([ok({"data": []})])
+    http, sent = transport(
+        [ok({"data": [{"index": 0, "embedding": [1]}, {"index": 1, "embedding": [2]}]})]
+    )
     embeddings(http, "m", ["a", "b"], contextualized=True, document_context="a report")
 
     assert sent[0]["path"] == "/contextualized-embeddings"
@@ -123,7 +125,7 @@ def test_contextualized_uses_a_different_endpoint() -> None:
 
 
 def test_omits_document_context_when_there_is_none() -> None:
-    http, sent = transport([ok({"data": []})])
+    http, sent = transport([ok({"data": [{"index": 0, "embedding": [1]}]})])
     embeddings(http, "m", ["a"])
 
     assert "document_context" not in sent[0]["body"]

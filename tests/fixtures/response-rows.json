@@ -1,0 +1,1019 @@
+[
+  {
+    "name": "search: 200 with a result",
+    "call": "search",
+    "status": 200,
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "results": [
+        {
+          "url": "https://example.test"
+        }
+      ]
+    }
+  },
+  {
+    "name": "search: 299 with a result",
+    "call": "search",
+    "status": 299,
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "results": [
+        {
+          "url": "https://example.test"
+        }
+      ]
+    }
+  },
+  {
+    "name": "search: 401 with a message and a type",
+    "call": "search",
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"Invalid key.\",\"type\":\"invalid_api_key\"}}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Invalid key.",
+        "providerType": "invalid_api_key",
+        "status": 401
+      }
+    }
+  },
+  {
+    "name": "search: 429 with a message and no type",
+    "call": "search",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Slow down.\"}}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Slow down.",
+        "providerType": "search_error",
+        "status": 429
+      }
+    }
+  },
+  {
+    "name": "search: 422 with a detail list and no error",
+    "call": "search",
+    "status": 422,
+    "body": "{\"detail\":[{\"msg\":\"Field required\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": 422
+      }
+    }
+  },
+  {
+    "name": "search: 500 with an empty object",
+    "call": "search",
+    "status": 500,
+    "body": "{}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": 500
+      }
+    }
+  },
+  {
+    "name": "search: 500 with error null",
+    "call": "search",
+    "status": 500,
+    "body": "{\"error\":null}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": 500
+      }
+    }
+  },
+  {
+    "name": "search: 503 with a result",
+    "call": "search",
+    "status": 503,
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": 503
+      }
+    }
+  },
+  {
+    "name": "search: 300 with a result",
+    "call": "search",
+    "status": 300,
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": 300
+      }
+    }
+  },
+  {
+    "name": "search: 199 with a result",
+    "call": "search",
+    "status": 199,
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": 199
+      }
+    }
+  },
+  {
+    "name": "search: 502 with a body that is not JSON",
+    "call": "search",
+    "status": 502,
+    "body": "<html>",
+    "expect": {
+      "error": {
+        "code": "unreadable_response",
+        "message": "The search endpoint did not return a JSON object.",
+        "providerType": null,
+        "status": 502
+      }
+    }
+  },
+  {
+    "name": "search: 502 with a JSON list",
+    "call": "search",
+    "status": 502,
+    "body": "[]",
+    "expect": {
+      "error": {
+        "code": "unreadable_response",
+        "message": "The search endpoint did not return a JSON object.",
+        "providerType": null,
+        "status": 502
+      }
+    }
+  },
+  {
+    "name": "search: no status, with a result",
+    "call": "search",
+    "status": null,
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": null
+      }
+    }
+  },
+  {
+    "name": "search: 200 with an error object",
+    "call": "search",
+    "status": 200,
+    "body": "{\"error\":{\"message\":\"bad model\",\"type\":\"invalid_model\"}}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "bad model",
+        "providerType": "invalid_model",
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: 200 with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          1,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: 299 with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 299,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          1,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: 401 with a message and a type",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"Invalid key.\",\"type\":\"invalid_api_key\"}}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Invalid key.",
+        "providerType": "invalid_api_key",
+        "status": 401
+      }
+    }
+  },
+  {
+    "name": "embeddings: 429 with a message and no type",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Slow down.\"}}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Slow down.",
+        "providerType": "embeddings_error",
+        "status": 429
+      }
+    }
+  },
+  {
+    "name": "embeddings: 422 with a detail list and no error",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 422,
+    "body": "{\"detail\":[{\"msg\":\"Field required\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": 422
+      }
+    }
+  },
+  {
+    "name": "embeddings: 500 with an empty object",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 500,
+    "body": "{}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": 500
+      }
+    }
+  },
+  {
+    "name": "embeddings: 500 with error null",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 500,
+    "body": "{\"error\":null}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": 500
+      }
+    }
+  },
+  {
+    "name": "embeddings: 503 with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 503,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": 503
+      }
+    }
+  },
+  {
+    "name": "embeddings: 300 with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 300,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": 300
+      }
+    }
+  },
+  {
+    "name": "embeddings: 199 with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 199,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": 199
+      }
+    }
+  },
+  {
+    "name": "embeddings: 502 with a body that is not JSON",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 502,
+    "body": "<html>",
+    "expect": {
+      "error": {
+        "code": "unreadable_response",
+        "message": "The embeddings endpoint did not return a JSON object.",
+        "providerType": null,
+        "status": 502
+      }
+    }
+  },
+  {
+    "name": "embeddings: 502 with a JSON list",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 502,
+    "body": "[]",
+    "expect": {
+      "error": {
+        "code": "unreadable_response",
+        "message": "The embeddings endpoint did not return a JSON object.",
+        "providerType": null,
+        "status": 502
+      }
+    }
+  },
+  {
+    "name": "embeddings: no status, with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": null,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": null
+      }
+    }
+  },
+  {
+    "name": "embeddings: 200 with an error object",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"error\":{\"message\":\"bad model\",\"type\":\"invalid_model\"}}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "bad model",
+        "providerType": "invalid_model",
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "search: 200 with no results",
+    "call": "search",
+    "status": 200,
+    "body": "{\"results\":[]}",
+    "expect": {
+      "results": []
+    }
+  },
+  {
+    "name": "embeddings: results in input order",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]},{\"index\":1,\"embedding\":[3,4]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: results in reverse order",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":1,\"embedding\":[3,4]},{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: three results in mixed order",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":2,\"embedding\":[3]},{\"index\":0,\"embedding\":[1]},{\"index\":1,\"embedding\":[2]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: a number written as 1.0",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":1.0,\"embedding\":[2]},{\"index\":0.0,\"embedding\":[1]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: no index on a single result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: no index on one of two results",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"embedding\":[2]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: the same index twice",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":0,\"embedding\":[2]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: an index as large as the count",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":2,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: numbering from 1",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":1,\"embedding\":[1]},{\"index\":2,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: a negative index",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":-1,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: an index of 0.5",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":0.5,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: an index as text",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":\"0\",\"embedding\":[1]},{\"index\":\"1\",\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: an index of true",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":true,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: an index of null",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":null,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: a result that is not an object",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},[1]]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not number its results from 0, each number exactly once.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: fewer results than inputs",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not hold exactly one result for each input.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: more results than inputs",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":1,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not hold exactly one result for each input.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: an empty list for one input",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not hold exactly one result for each input.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: no data for one input",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not hold exactly one result for each input.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: data that is not a list",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":{\"0\":{\"index\":0,\"embedding\":[1]}}}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response does not hold exactly one result for each input.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: whole and fractional numbers",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[-1,0,0.25]}]}",
+    "expect": {
+      "embeddings": [
+        [
+          -1,
+          0,
+          0.25
+        ]
+      ]
+    }
+  },
+  {
+    "name": "embeddings: a vector as base64 text",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":\"AQID\"}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: a vector of null",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":null}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: no vector",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: a nested list of results",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"data\":[{\"index\":0,\"embedding\":\"AQID\"}]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: a vector as an object",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":{\"0\":1}}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: one text among the numbers",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,\"2\",3]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: one null among the numbers",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,null,3]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: one true among the numbers",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,true,3]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: one number too large to hold",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,1e999]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: one whole number too large to hold",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  },
+  {
+    "name": "embeddings: a bad vector in the second of two results",
+    "call": "embeddings",
+    "inputs": [
+      "a",
+      "b"
+    ],
+    "status": 200,
+    "body": "{\"data\":[{\"index\":1,\"embedding\":\"AQID\"},{\"index\":0,\"embedding\":[1]}]}",
+    "expect": {
+      "error": {
+        "code": "invalid_response",
+        "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+        "providerType": null,
+        "status": 200
+      }
+    }
+  }
+]

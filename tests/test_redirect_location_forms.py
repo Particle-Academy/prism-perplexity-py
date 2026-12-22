@@ -150,9 +150,8 @@ def test_a_connection_that_fails_raises_the_standard_library_error() -> None:
     assert KEY not in repr(raised.value)
 
 
-def test_the_readme_transport_uses_the_applications_opener(
-    servers: tuple[Server, Server],
-) -> None:
+def readme_transport() -> dict[str, Any]:
+    """The README's own transport, run as printed."""
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
     blocks = [
         b for b in re.findall(r"```python\n(.*?)```", readme, re.DOTALL) if "own_transport" in b
@@ -160,7 +159,13 @@ def test_the_readme_transport_uses_the_applications_opener(
     assert len(blocks) == 1
     code: dict[str, Any] = {}
     exec(blocks[0].split("\nhttp = ")[0], code)  # noqa: S102 -- our own README
+    return code
 
+
+def test_the_readme_transport_uses_the_applications_opener(
+    servers: tuple[Server, Server],
+) -> None:
+    code = readme_transport()
     used: list[str] = []
 
     class Own(urllib.request.BaseHandler):
@@ -182,6 +187,25 @@ def test_the_readme_transport_uses_the_applications_opener(
     with pytest.raises(PerplexityError):
         search(http, "q")
     assert other.connections == 0
+
+
+def test_the_readme_transport_keeps_the_error_of_a_failed_answer(
+    servers: tuple[Server, Server],
+) -> None:
+    code = readme_transport()
+    endpoint, _ = servers
+    endpoint.redirect = (502, "")
+    endpoint.redirect_body = b'{"error":{"message":"The server is down.","type":"server_error"}}'
+    opener = urllib.request.build_opener(code["NoRedirect"]())
+
+    with pytest.raises(PerplexityError) as raised:
+        search(code["own_transport"](KEY, opener, base_url=endpoint.url), "q")
+
+    assert (raised.value.code, raised.value.status) == ("provider_error", 502)
+    assert (raised.value.message, raised.value.provider_type) == (
+        "The server is down.",
+        "server_error",
+    )
 
 
 def test_random_locations_never_leave_the_endpoint(
