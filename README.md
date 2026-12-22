@@ -1,8 +1,10 @@
 # Prism Perplexity for Python
 
-Perplexity's Search API, embeddings and Agent API: the parts of Perplexity that
-Prism core does not carry. The Python port of
+Perplexity's Search API and Agent API: the parts of Perplexity that Prism core
+does not carry. The Python port of
 [`particle-academy/prism-perplexity`](https://github.com/Particle-Academy/prism-perplexity).
+It also has an `embeddings()` call, which does not yet support the answer form
+Perplexity documents: see [Known limits](#known-limits).
 
 Zero runtime dependencies. Python 3.10+.
 
@@ -35,7 +37,9 @@ callable that takes an `HttpRequest` (`method`, `path`, `body`) and returns an
 the same, and never to a `Location` carrying a user name or password; any other
 redirect raises `PerplexityError` with code `provider_error` and the redirect's
 status. A same-origin redirect re-sends `Authorization`. A 307 or 308 is
-followed only on a GET; on a POST it raises `provider_error` too. At most ten redirects are followed per call, counted as
+followed only on a GET; on a POST it raises `provider_error` too. A 301, 302 or
+303 on a POST is followed as a GET without a body, as `urllib` does, and the
+answer you get is that GET's answer. At most ten redirects are followed per call, counted as
 hops (a chain that cycles through the same urls counts every visit), and the
 same url at most four times; the next redirect raises `provider_error` with its
 status. A redirect from http to https on the same host is not followed either:
@@ -76,9 +80,13 @@ def own_transport(api_key, opener, base_url="https://api.perplexity.ai"):
         )
         try:
             with opener.open(sent, timeout=30) as response:
-                return HttpResponse(response.status, json.loads(response.read()))
+                status, raw = response.status, response.read()
         except urllib.error.HTTPError as error:
-            return HttpResponse(error.code)
+            status, raw = error.code, error.read()
+        try:
+            return HttpResponse(status, json.loads(raw))
+        except ValueError:
+            return HttpResponse(status)
 
     return send
 
@@ -89,7 +97,8 @@ http = own_transport(key, urllib.request.build_opener(NoRedirect(), your_handler
 Spaces, tabs and line breaks at the ends of the key are cut. A key with any other
 character than printable ASCII or a tab, or with nothing but white space, raises
 `PerplexityError` with code `invalid_request_header`: no request is sent, and the
-error does not repeat the key.
+error does not repeat the key. An empty key is not refused: the request is sent
+without one.
 
 ## Search
 
@@ -103,7 +112,7 @@ open-ended.
 `embeddings(http, model, inputs, contextualized=False)` calls `/embeddings`,
 which embeds each input on its own. With `contextualized=True` it calls
 `/contextualized-embeddings`, which treats the inputs as chunks of one document
-and embeds each with the others in view.
+and embeds each with the others in view. Read [Known limits](#known-limits) first.
 
 ## Agent API
 
@@ -134,9 +143,23 @@ cancellation automatically. `create()` and `retrieve()` still use their own
 A failure this package detects is a `PerplexityError` with a stable `code`:
 `unreadable_response`, `provider_error`, `invalid_response`,
 `agent_wait_timed_out`, `invalid_argument`, `invalid_request_header`. Match on
-the code, not the message. With `urllib_transport()`, a connection that fails
+the code, not the message. A JSON object with a status outside 200 to 299 is
+always a failure: `provider_error`, with that `status`. An answer that is not a
+JSON object raises `unreadable_response`. With `urllib_transport()`, a connection that fails
 raises the standard library's own exception, for example
 `urllib.error.URLError` or `TimeoutError`.
+
+## Known limits
+
+**`embeddings()` does not support the answer form Perplexity documents.**
+Perplexity documents each vector as base64 text. This package accepts only a list
+of numbers, so such an answer raises `PerplexityError` with code
+`invalid_response`. Perplexity also documents the request field as `input`; this
+package sends `inputs`.
+
+The answer must also hold exactly one result for each input, and each result its
+own `index`, counted from 0. The vectors come back in the order of your inputs.
+Anything else raises `invalid_response`.
 
 ## Parity
 

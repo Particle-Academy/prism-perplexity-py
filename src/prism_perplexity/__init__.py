@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json as _json
+import math
 import re
 import time
 import urllib.error
@@ -319,12 +320,12 @@ def search(
     body = _compact(
         {**(options or {}), "query": list(query) if not isinstance(query, str) else query}
     )
-    data = _read_json(
+    data, _ = _read_json(
         http,
         HttpRequest("POST", "/search", body),
         "The search endpoint did not return a JSON object.",
+        "search_error",
     )
-    _assert_no_error(data, "search_error")
 
     results = data.get("results")
 
@@ -362,7 +363,8 @@ def embeddings(
     "these belong together", so the second is reached deliberately rather than
     pretended to be the same call.
     """
-    data = _read_json(
+    sent = list(inputs)
+    data, status = _read_json(
         http,
         HttpRequest(
             "POST",
@@ -370,26 +372,64 @@ def embeddings(
             _compact(
                 {
                     "model": model,
-                    "inputs": list(inputs),
+                    "inputs": sent,
                     "document_context": document_context,
                 }
             ),
         ),
         "The embeddings endpoint did not return a JSON object.",
+        "embeddings_error",
     )
-    _assert_no_error(data, "embeddings_error")
-
-    rows = _as_list(data.get("data"))
 
     return EmbeddingsResponse(
-        embeddings=[
-            [value for value in _as_list(row.get("embedding")) if isinstance(value, (int, float))]
-            for row in rows
-            if isinstance(row, dict)
-        ],
+        embeddings=_vectors_by_index(data.get("data"), len(sent), status),
         usage=_as_dict(data.get("usage")),
         model=_as_optional_str(data.get("model")),
     )
+
+
+def _vectors_by_index(data: Any, count: int, status: int) -> list[list[float]]:
+    """One vector per input, in input order.
+
+    Matched by each result's own ``index``, never by arrival: a vector given to
+    the wrong input looks like any other vector, so nothing later would notice.
+    """
+
+    def refuse(message: str) -> PerplexityError:
+        return PerplexityError(ErrorCode.INVALID_RESPONSE, message, status=status)
+
+    if not isinstance(data, list) or len(data) != count:
+        raise refuse("The embeddings response does not hold exactly one result for each input.")
+
+    by_index: dict[int, Any] = {}
+    for row in data:
+        index: Any = _as_dict(row).get("index")
+        whole = _is_number(index) and index == int(index)
+        if not whole or not 0 <= index < count or index in by_index:
+            raise refuse(
+                "The embeddings response does not number its results from 0, "
+                "each number exactly once."
+            )
+        by_index[int(index)] = row.get("embedding")
+
+    vectors = [by_index[index] for index in range(count)]
+    for vector in vectors:
+        if not isinstance(vector, list) or not all(_is_number(value) for value in vector):
+            raise refuse(
+                "The embeddings response holds a vector that is not a list of numbers. "
+                "Encoded vectors are not supported."
+            )
+    return vectors
+
+
+def _is_number(value: Any) -> bool:
+    """A number a float can hold; ``True`` is an ``int`` in Python and is none here."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an int beyond any float
+        return False
 
 
 # -- the Agent API -----------------------------------------------------------
@@ -617,26 +657,28 @@ class AgentClient:
 # -- shared ------------------------------------------------------------------
 
 
-def _read_json(http: HttpClient, request: HttpRequest, unreadable: str) -> dict[str, Any]:
+def _read_json(
+    http: HttpClient, request: HttpRequest, unreadable: str, fallback_type: str
+) -> tuple[dict[str, Any], int]:
     response = http(request)
+    data, status = response.json, response.status
 
-    if not isinstance(response.json, dict):
-        raise PerplexityError(ErrorCode.UNREADABLE_RESPONSE, unreadable, status=response.status)
+    if not isinstance(data, dict):
+        raise PerplexityError(ErrorCode.UNREADABLE_RESPONSE, unreadable, status=status)
 
-    return response.json
+    # A transport of the application's own may leave the status out; that is an error too.
+    succeeded = isinstance(status, int) and 200 <= status < 300
 
+    if not succeeded or data.get("error") is not None:
+        error = _as_dict(data.get("error"))
+        raise PerplexityError(
+            ErrorCode.PROVIDER_ERROR,
+            _as_str(error.get("message"), "Unknown error"),
+            _as_str(error.get("type"), fallback_type),
+            status,
+        )
 
-def _assert_no_error(data: dict[str, Any], fallback_type: str) -> None:
-    if data.get("error") is None:
-        return
-
-    error = _as_dict(data["error"])
-
-    raise PerplexityError(
-        ErrorCode.PROVIDER_ERROR,
-        _as_str(error.get("message"), "Unknown error"),
-        _as_str(error.get("type"), fallback_type),
-    )
+    return data, status
 
 
 def _compact(body: dict[str, Any]) -> dict[str, Any]:

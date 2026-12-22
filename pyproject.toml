@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "prism-ai-perplexity"
 version = "0.2.1"
-description = "Perplexity's search, embeddings and Agent API for Python."
+description = "Perplexity's search and Agent API for Python."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
