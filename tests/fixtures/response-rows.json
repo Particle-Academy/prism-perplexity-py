@@ -180,6 +180,20 @@
     }
   },
   {
+    "name": "search: the status 200 as text, with a result",
+    "call": "search",
+    "status": "200",
+    "body": "{\"results\":[{\"url\":\"https://example.test\"}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "search_error",
+        "status": "200"
+      }
+    }
+  },
+  {
     "name": "search: 200 with an error object",
     "call": "search",
     "status": 200,
@@ -411,6 +425,23 @@
         "message": "Unknown error",
         "providerType": "embeddings_error",
         "status": null
+      }
+    }
+  },
+  {
+    "name": "embeddings: the status 200 as text, with a result",
+    "call": "embeddings",
+    "inputs": [
+      "a"
+    ],
+    "status": "200",
+    "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]}]}",
+    "expect": {
+      "error": {
+        "code": "provider_error",
+        "message": "Unknown error",
+        "providerType": "embeddings_error",
+        "status": "200"
       }
     }
   },
