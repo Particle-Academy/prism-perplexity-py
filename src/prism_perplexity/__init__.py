@@ -363,7 +363,10 @@ def embeddings(
     "these belong together", so the second is reached deliberately rather than
     pretended to be the same call.
     """
+    # Taken before the request, so that the answer is checked against what was
+    # sent even if the caller, or a client, changes its list meanwhile.
     sent = list(inputs)
+    count = len(sent)
     data, status = _read_json(
         http,
         HttpRequest(
@@ -382,7 +385,7 @@ def embeddings(
     )
 
     return EmbeddingsResponse(
-        embeddings=_vectors_by_index(data.get("data"), len(sent), status),
+        embeddings=_vectors_by_index(data.get("data"), count, status),
         usage=_as_dict(data.get("usage")),
         model=_as_optional_str(data.get("model")),
     )
@@ -419,6 +422,10 @@ def _vectors_by_index(data: Any, count: int, status: int) -> list[list[float]]:
                 "The embeddings response holds a vector that is not a list of numbers. "
                 "Encoded vectors are not supported."
             )
+    if any(not vector or len(vector) != len(vectors[0]) for vector in vectors):
+        raise refuse(
+            "The embeddings response holds an empty vector, or vectors of different lengths."
+        )
     return vectors
 
 
