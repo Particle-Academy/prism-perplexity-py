@@ -44,8 +44,9 @@ enter the https address.
 `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` apply. An opener set with
 `urllib.request.install_opener()` does not: to use your own opener, for example
 for a proxy or certificates of your own, pass your own transport. Your transport
-also takes over the checks: the standard library's error for a key it cannot send
-repeats the key.
+also takes over the checks. It must not follow a redirect to another scheme, host
+or port, because that can send your key there. The standard library's error for a
+key it cannot send repeats the key.
 
 ```python
 import json
