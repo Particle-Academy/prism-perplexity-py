@@ -106,9 +106,8 @@ REFUSED = {
     "control-after-the-end-was-cut": f"{KEY}\x1f \r\n",
     "vertical-tab-at-the-end": f"{KEY}\x0b",
     "delete": f"{KEY}\x7f",
-    "next-line": f"{KEY}\x85",
-    "no-break-space": f"{KEY}\u00a0",
-    "accented": f"{KEY}\u00e9",
+    "bell-inside": f"{KEY}\x07{KEY}",
+    "newline-then-space": f"{KEY}\n {KEY}",
     "zero-width-space": f"{KEY}\u200b",
     "surrogate": f"{KEY}\ud800",
 }
@@ -162,6 +161,13 @@ def test_white_space_at_its_ends_is_not_sent(server: Server, ends: tuple[str, st
 def test_what_a_header_can_carry_is_sent_as_it_is(server: Server) -> None:
     printable = "".join(map(chr, range(0x21, 0x7F)))
     key = f"{printable} \t{printable}"
+    assert error_for(server, key, ask).code == "provider_error"
+    assert server.keys == [f"Bearer {key}"]
+
+
+@pytest.mark.parametrize("char", ["\x80", "\x85", "\u00a0", "\u00e9", "\u00ff"], ids=ascii)
+def test_a_latin_1_character_is_sent_as_it_is(server: Server, char: str) -> None:
+    key = f"{KEY}{char}{KEY}{char}"
     assert error_for(server, key, ask).code == "provider_error"
     assert server.keys == [f"Bearer {key}"]
 
