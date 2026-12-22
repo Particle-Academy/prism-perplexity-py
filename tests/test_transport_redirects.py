@@ -258,6 +258,7 @@ def test_a_location_carrying_credentials_is_not_followed(
     assert "@" not in raised.value.message
     assert len(endpoint.seen) == 1
     assert endpoint.connections == 1
+    assert looked_up
     assert all("@" not in host for host in looked_up)
 
 
