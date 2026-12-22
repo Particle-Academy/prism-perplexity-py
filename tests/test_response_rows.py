@@ -60,3 +60,24 @@ def test_words_python_reads_as_numbers_are_not_numbers(place: str, number: str) 
 
     assert caught.value.code == "invalid_response"
     assert caught.value.status == 200
+
+
+@pytest.mark.parametrize("change", ["one more", "none left"])
+@pytest.mark.parametrize("whose", ["the application's", "the request's"])
+def test_an_answer_is_checked_against_the_inputs_that_were_sent(whose: str, change: str) -> None:
+    inputs = ["a"]
+    sent: list[list[str]] = []
+
+    def http(request: HttpRequest) -> HttpResponse:
+        assert request.body is not None
+        sent.append(list(request.body["inputs"]))
+        # The list changes while the request is on its way.
+        changed = inputs if whose == "the application's" else request.body["inputs"]
+        if change == "one more":
+            changed.append("b")
+        else:
+            changed.clear()
+        return HttpResponse(200, {"data": [{"index": 0, "embedding": [1, 2]}]})
+
+    assert embeddings(http, "m", inputs).embeddings == [[1, 2]]
+    assert sent == [["a"]]

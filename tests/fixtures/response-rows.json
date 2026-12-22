@@ -1046,5 +1046,140 @@
         "status": 200
       }
     }
-  }
+  },
+    {
+        "name": "embeddings: an empty vector for one input",
+        "call": "embeddings",
+        "inputs": [
+            "a"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":0,\"embedding\":[]}]}",
+        "expect": {
+            "error": {
+                "code": "invalid_response",
+                "message": "The embeddings response holds an empty vector, or vectors of different lengths.",
+                "providerType": null,
+                "status": 200
+            }
+        }
+    },
+    {
+        "name": "embeddings: an empty vector in the second of two results",
+        "call": "embeddings",
+        "inputs": [
+            "a",
+            "b"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2]},{\"index\":1,\"embedding\":[]}]}",
+        "expect": {
+            "error": {
+                "code": "invalid_response",
+                "message": "The embeddings response holds an empty vector, or vectors of different lengths.",
+                "providerType": null,
+                "status": 200
+            }
+        }
+    },
+    {
+        "name": "embeddings: two empty vectors",
+        "call": "embeddings",
+        "inputs": [
+            "a",
+            "b"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":0,\"embedding\":[]},{\"index\":1,\"embedding\":[]}]}",
+        "expect": {
+            "error": {
+                "code": "invalid_response",
+                "message": "The embeddings response holds an empty vector, or vectors of different lengths.",
+                "providerType": null,
+                "status": 200
+            }
+        }
+    },
+    {
+        "name": "embeddings: a second vector shorter than the first",
+        "call": "embeddings",
+        "inputs": [
+            "a",
+            "b"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":0,\"embedding\":[1,2,3]},{\"index\":1,\"embedding\":[1]}]}",
+        "expect": {
+            "error": {
+                "code": "invalid_response",
+                "message": "The embeddings response holds an empty vector, or vectors of different lengths.",
+                "providerType": null,
+                "status": 200
+            }
+        }
+    },
+    {
+        "name": "embeddings: a second vector longer than the first",
+        "call": "embeddings",
+        "inputs": [
+            "a",
+            "b"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":1,\"embedding\":[1,2,3]}]}",
+        "expect": {
+            "error": {
+                "code": "invalid_response",
+                "message": "The embeddings response holds an empty vector, or vectors of different lengths.",
+                "providerType": null,
+                "status": 200
+            }
+        }
+    },
+    {
+        "name": "embeddings: vectors of different lengths and one that is text",
+        "call": "embeddings",
+        "inputs": [
+            "a",
+            "b",
+            "c"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":0,\"embedding\":[1]},{\"index\":1,\"embedding\":[1,2]},{\"index\":2,\"embedding\":\"AQID\"}]}",
+        "expect": {
+            "error": {
+                "code": "invalid_response",
+                "message": "The embeddings response holds a vector that is not a list of numbers. Encoded vectors are not supported.",
+                "providerType": null,
+                "status": 200
+            }
+        }
+    },
+    {
+        "name": "embeddings: three vectors of one length in reverse order",
+        "call": "embeddings",
+        "inputs": [
+            "a",
+            "b",
+            "c"
+        ],
+        "status": 200,
+        "body": "{\"data\":[{\"index\":2,\"embedding\":[5,6]},{\"index\":1,\"embedding\":[3,4]},{\"index\":0,\"embedding\":[1,2]}]}",
+        "expect": {
+            "embeddings": [
+                [
+                    1,
+                    2
+                ],
+                [
+                    3,
+                    4
+                ],
+                [
+                    5,
+                    6
+                ]
+            ]
+        }
+    }
 ]
