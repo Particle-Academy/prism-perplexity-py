@@ -228,7 +228,8 @@ def _key_for_header(api_key: str) -> str:
             ErrorCode.INVALID_REQUEST_HEADER,
             "The Perplexity API key is empty after white space was cut. The request was not sent.",
         )
-    if any(char != "\t" and not " " <= char <= "~" for char in key):
+    # Past U+00FF there is no byte for it in a header.
+    if any((char < " " and char != "\t") or char == "\x7f" or char > "\xff" for char in key):
         raise PerplexityError(
             ErrorCode.INVALID_REQUEST_HEADER,
             "The Perplexity API key contains a character that can't be sent in a request "
@@ -250,8 +251,9 @@ def urllib_transport(
     refused the same way.
 
     Spaces, tabs and line breaks at the ends of ``api_key`` are cut. A key with
-    any other character than printable ASCII or a tab, or with nothing but white
-    space, raises ``invalid_request_header`` when a request is made, and nothing is sent.
+    an ASCII control character other than a tab, with a character outside Latin-1,
+    or with nothing but white space raises ``invalid_request_header`` when a request is made, and
+    nothing is sent.
     """
     root = base_url.rstrip("/")
 
