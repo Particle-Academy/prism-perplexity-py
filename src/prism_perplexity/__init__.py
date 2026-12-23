@@ -106,7 +106,7 @@ class HttpRequest:
 @dataclass(frozen=True)
 class HttpResponse:
     status: int
-    #: The decoded body, or None when it was not JSON.
+    #: The decoded body, or None when it was not JSON or nested too deeply to read.
     json: Any = None
 
 
@@ -290,12 +290,13 @@ def urllib_transport(
                 status=status,
             )
 
-        # A non-JSON body is reported as None rather than raised here, so the
-        # caller can raise `unreadable_response` WITH the status attached --
-        # far more use than a parse error with no context.
+        # A body that is not JSON, or is nested too deeply to read, is reported
+        # as None rather than raised here, so the caller can raise
+        # `unreadable_response` WITH the status attached -- far more use than a
+        # parse error with no context.
         try:
             return HttpResponse(status=status, json=_json.loads(raw))
-        except ValueError:
+        except (ValueError, RecursionError):
             return HttpResponse(status=status, json=None)
 
     return send
@@ -496,7 +497,7 @@ class AgentResponse:
         parts: list[str] = []
 
         for item in self.output:
-            for part in item.get("content", []) or []:
+            for part in _as_list(item.get("content")):
                 if isinstance(part, dict) and isinstance(part.get("text"), str):
                     parts.append(part["text"])
 
@@ -592,7 +593,9 @@ class AgentClient:
                 status=response.status,
             )
 
-        if not 200 <= response.status < 300:
+        # A transport of the application's own may leave the status out; that is an error too.
+        # An `error` in an answer with a 2xx status is not: a failed run carries one.
+        if not (isinstance(response.status, int) and 200 <= response.status < 300):
             failure = _as_dict(data.get("error"))
             raise PerplexityError(
                 ErrorCode.PROVIDER_ERROR,
@@ -629,7 +632,7 @@ class AgentClient:
                 status=response.status,
             )
 
-        output = [item for item in (data.get("output") or []) if isinstance(item, dict)]
+        output = [item for item in _as_list(data.get("output")) if isinstance(item, dict)]
         annotations = [
             annotation
             for item in output

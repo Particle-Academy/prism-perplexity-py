@@ -85,7 +85,7 @@ def own_transport(api_key, opener, base_url="https://api.perplexity.ai"):
             status, raw = error.code, error.read()
         try:
             return HttpResponse(status, json.loads(raw))
-        except ValueError:
+        except (ValueError, RecursionError):
             return HttpResponse(status)
 
     return send
@@ -97,8 +97,8 @@ http = own_transport(key, urllib.request.build_opener(NoRedirect(), your_handler
 Spaces, tabs and line breaks at the ends of the key are cut. A key with an ASCII
 control character other than a tab, with a character outside Latin-1, or with nothing
 but white space raises `PerplexityError` with code `invalid_request_header`: no request
-is sent, and the error does not repeat the key. Two texts are passed on as they are: the
-provider's own message, and an error raised by your own transport. An empty key
+is sent, and the error does not repeat the key. Passed on as they are: the provider's
+own message and error type, and an error raised by your own transport. An empty key
 is not refused: the request is sent without one.
 
 ## Search
@@ -106,7 +106,8 @@ is not refused: the request is sent without one.
 `search(http, query, options)` returns web results with no model call: the
 sources, without paying for an answer. `query` can be a string or a list of
 strings. Results are plain dicts, because Perplexity documents the payload as
-open-ended.
+open-ended. A successful answer that holds no list of results also gives an empty
+list, so you can't tell it from a search that found nothing.
 
 ## Embeddings
 
@@ -144,10 +145,11 @@ cancellation automatically. `create()` and `retrieve()` still use their own
 A failure this package detects is a `PerplexityError` with a stable `code`:
 `unreadable_response`, `provider_error`, `invalid_response`,
 `agent_wait_timed_out`, `invalid_argument`, `invalid_request_header`. Match on
-the code, not the message. A JSON object with a status outside 200 to 299 is
-always a failure: `provider_error`, with that `status`. An answer that is not a
-JSON object raises `unreadable_response`. With `urllib_transport()`, a connection that fails
-raises the standard library's own exception, for example
+the code, not the message. A JSON object with a status outside 200 to 299, or
+from your own transport without a whole-number `status`, is always a failure:
+`provider_error`, with that `status`. An answer that is not a JSON object, or is
+nested too deeply to read, raises `unreadable_response`. With `urllib_transport()`,
+a connection that fails raises the standard library's own exception, for example
 `urllib.error.URLError` or `TimeoutError`.
 
 ## Known limits
